@@ -23,6 +23,11 @@ def money(value: str) -> Decimal:
     return Decimal(value)
 
 
+def cell(row, header: str):
+    """Return one cell by its column name, so a new column does not break the tests."""
+    return row[EXPORT_HEADERS.index(header)]
+
+
 class FormulaEscapingTests(SimpleTestCase):
     def test_text_that_could_start_a_formula_gets_an_apostrophe(self):
         """Every prefix a spreadsheet reads as a formula is neutralised."""
@@ -97,37 +102,37 @@ class ExportContentTests(ExportTestCase):
         rows = self.csv_rows()
 
         self.assertEqual(rows[0], EXPORT_HEADERS)
-        self.assertEqual(
-            rows[1],
-            [
-                "2026-11-10",
-                "Dinner",
-                "",
-                "Travel",
-                "Cash",
-                "Shared",
-                "3000.00",
-                "1000.00",
-                "1500.00",
-                "aman",
-            ],
-        )
-        self.assertEqual(
-            rows[2],
-            [
-                "2026-11-05",
-                "Lunch",
-                "With the team",
-                "Food",
-                "UPI",
-                "Personal",
-                "250.50",
-                "250.50",
-                "250.50",
-                "rahul",
-            ],
-        )
         self.assertEqual(len(rows), 3)
+        expected = {
+            1: {
+                "Date": "2026-11-10",
+                "Title": "Dinner",
+                "Description": "",
+                "Category": "Travel",
+                "Payment method": "Cash",
+                "Expense type": "Shared",
+                "Amount": "3000.00",
+                "My share": "1000.00",
+                "Paid by me": "1500.00",
+                "Created by": "aman",
+            },
+            2: {
+                "Date": "2026-11-05",
+                "Title": "Lunch",
+                "Description": "With the team",
+                "Category": "Food",
+                "Payment method": "UPI",
+                "Expense type": "Personal",
+                "Amount": "250.50",
+                "My share": "250.50",
+                "Paid by me": "250.50",
+                "Created by": "rahul",
+            },
+        }
+        for row_number, cells in expected.items():
+            for header, value in cells.items():
+                with self.subTest(row=row_number, column=header):
+                    self.assertEqual(cell(rows[row_number], header), value)
 
     def test_csv_keeps_non_english_text_readable_in_excel(self):
         """The byte order mark tells Excel that the file is UTF-8."""
@@ -144,11 +149,11 @@ class ExportContentTests(ExportTestCase):
 
         self.assertEqual(list(rows[0]), EXPORT_HEADERS)
         dinner_row = rows[1]
-        self.assertEqual(dinner_row[1], "Dinner")
-        self.assertEqual(dinner_row[0].date(), date(2026, 11, 10))
-        self.assertEqual(dinner_row[6], 3000)
-        self.assertEqual(dinner_row[7], 1000)
-        self.assertEqual(dinner_row[8], 1500)
+        self.assertEqual(cell(dinner_row, "Title"), "Dinner")
+        self.assertEqual(cell(dinner_row, "Date").date(), date(2026, 11, 10))
+        self.assertEqual(cell(dinner_row, "Amount"), 3000)
+        self.assertEqual(cell(dinner_row, "My share"), 1000)
+        self.assertEqual(cell(dinner_row, "Paid by me"), 1500)
         self.assertEqual(len(rows), 3)
 
     def test_pdf_is_a_pdf_with_the_rows_and_my_totals(self):
@@ -209,7 +214,7 @@ class ExportFilterTests(ExportTestCase):
             )
 
     def titles(self, **filters) -> list[str]:
-        return [row[1] for row in self.csv_rows(**filters)[1:]]
+        return [cell(row, "Title") for row in self.csv_rows(**filters)[1:]]
 
     def test_date_range_includes_both_ends(self):
         """1 Nov and 30 Nov are in, and 1 Dec is out."""
@@ -233,7 +238,7 @@ class ExportFilterTests(ExportTestCase):
         """XLSX and PDF get the same rows as CSV."""
         filters = {"date_from": "2026-11-15", "date_to": "2026-11-15"}
 
-        xlsx_titles = [row[1] for row in self.xlsx_rows(**filters)[1:]]
+        xlsx_titles = [cell(row, "Title") for row in self.xlsx_rows(**filters)[1:]]
         pdf_content = self.export("pdf", **filters).content
 
         self.assertEqual(xlsx_titles, ["Middle"])
@@ -279,10 +284,10 @@ class ExportSafetyTests(ExportTestCase):
 
         row = self.csv_rows()[1]
 
-        self.assertEqual(row[1], "'=HYPERLINK(1)")
-        self.assertEqual(row[2], "'+DESCRIPTION()")
-        self.assertEqual(row[3], "'=CATEGORY()")
-        self.assertEqual(row[9], "'@evil")
+        self.assertEqual(cell(row, "Title"), "'=HYPERLINK(1)")
+        self.assertEqual(cell(row, "Description"), "'+DESCRIPTION()")
+        self.assertEqual(cell(row, "Category"), "'=CATEGORY()")
+        self.assertEqual(cell(row, "Created by"), "'@evil")
 
     def test_formula_in_a_title_does_not_become_a_formula_in_xlsx(self):
         """SAFETY: openpyxl would store unescaped text starting with = as a real formula."""
@@ -291,9 +296,9 @@ class ExportSafetyTests(ExportTestCase):
         response = self.export("xlsx")
 
         sheet = load_workbook(BytesIO(response.content)).active
-        cell = sheet.cell(row=2, column=2)
-        self.assertEqual(cell.value, "'=1+1")
-        self.assertEqual(cell.data_type, "s")
+        title_cell = sheet.cell(row=2, column=EXPORT_HEADERS.index("Title") + 1)
+        self.assertEqual(title_cell.value, "'=1+1")
+        self.assertEqual(title_cell.data_type, "s")
 
     def test_markup_in_a_title_does_not_break_the_pdf(self):
         """SAFETY: the PDF library reads markup, so user text is escaped before it arrives."""
@@ -311,8 +316,8 @@ class ExportSafetyTests(ExportTestCase):
         create_personal_expense(self.aman, title="Aman secret", amount=money("7777.00"))
         create_personal_expense(self.rahul, title="Mine")
 
-        self.assertEqual([row[1] for row in self.csv_rows()[1:]], ["Mine"])
-        self.assertEqual([row[1] for row in self.xlsx_rows()[1:]], ["Mine"])
+        self.assertEqual([cell(row, "Title") for row in self.csv_rows()[1:]], ["Mine"])
+        self.assertEqual([cell(row, "Title") for row in self.xlsx_rows()[1:]], ["Mine"])
         self.assertNotIn(b"Aman", self.export("pdf").content)
 
     def test_another_users_category_cannot_be_used_as_a_filter(self):
@@ -337,9 +342,9 @@ class ExportSafetyTests(ExportTestCase):
 
         row = self.csv_rows()[1]
 
-        self.assertEqual(row[1], "For friends")
-        self.assertEqual(row[7], "")
-        self.assertEqual(row[8], "")
+        self.assertEqual(cell(row, "Title"), "For friends")
+        self.assertEqual(cell(row, "My share"), "")
+        self.assertEqual(cell(row, "Paid by me"), "")
 
     def test_query_count_does_not_grow_with_the_number_of_rows(self):
         """No N+1: session, user, category dropdown check and one expense query."""

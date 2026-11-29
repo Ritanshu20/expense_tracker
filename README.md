@@ -83,6 +83,23 @@ erDiagram
 
 The database itself refuses negative amounts, duplicate participants, duplicate budgets and a payment to yourself, even if Python validation is skipped.
 
+## Adding a field to a model
+
+The forms, the API, the admin edit pages, the detail pages and the CSV, Excel and PDF exports all read the model's own list of fields. A new field therefore needs only the model and a migration:
+
+1. Add the field to the model in `expenses/models.py`. Give it a default, or `blank=True` (and `null=True` for a non-text field), so existing rows stay valid.
+2. Run `python manage.py makemigrations` and then `python manage.py migrate`.
+
+The field then appears on its form, in the API, on the admin edit page, on the detail page and as an export column, in the order the model lists it.
+
+| Case | What to do |
+|---|---|
+| A field that people must not type in, such as a value the code sets | Add `editable=False` to the field. It then stays off the forms. |
+| A new `ForeignKey` that users pick | Limit its choices to the user's own rows in the form's `__init__` and in `ExpenseSerializer.get_fields()`, the way `category` is, and add its name to `LIMITED_FOREIGN_KEYS` in `expenses/tests/test_new_fields.py`. The tests fail until you do this, because an unlimited list would show other users' rows. Also add it to `select_related` in `expenses/selectors.py`, so each row does not need a separate query. |
+| Showing the field in the expense list table or in the admin list | Add it to `templates/expenses/expense_list.html` or to `list_display` in `expenses/admin.py`. These columns are chosen by hand, so the tables stay narrow. |
+
+`expenses/tests/test_new_fields.py` checks this stays true: it fails if a form, the API or the exports go back to a hand-written list of fields.
+
 ## How the money logic works
 
 ### Splitting and rounding

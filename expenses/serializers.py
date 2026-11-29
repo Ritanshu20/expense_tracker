@@ -5,6 +5,9 @@ What lives here: how expenses, dashboards and reports look as JSON, and checks o
 Who uses it: expenses/api_views.py.
 What it must never do: repeat business rules. Splits and balances come from services.py, and all
 numbers come from selectors.py. Money is sent as strings, so it stays exact.
+
+The model serializers use fields = "__all__", so a field added to a model appears in the API by
+itself. Owner fields are declared as read-only usernames, so they can never be sent in.
 """
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -80,22 +83,9 @@ class ExpenseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Expense
-        fields = (
-            "id",
-            "title",
-            "description",
-            "amount",
-            "date",
-            "category",
-            "category_name",
-            "payment_method",
-            "expense_type",
-            "created_by",
-            "my_share",
-            "participants",
-            "split_type",
-            "participant_rows",
-        )
+        # Every model field, so a field added to Expense reaches the API with no extra code. The
+        # fields declared above replace the model's own, such as created_by, which is read-only.
+        fields = "__all__"
 
     def get_fields(self) -> dict:
         fields = super().get_fields()
@@ -256,7 +246,7 @@ class SettlementPaymentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SettlementPayment
-        fields = ("id", "from_user", "to_user", "amount", "date", "note", "created_by")
+        fields = "__all__"
 
 
 class SettlementsSerializer(serializers.Serializer):

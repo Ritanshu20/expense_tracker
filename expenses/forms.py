@@ -4,6 +4,10 @@ Forms for expenses.
 What lives here: validation of what users type.
 Who uses it: expenses/views.py.
 What it must never do: take an owner or any other permission-related value from submitted data.
+
+The model forms list only the fields they leave out, which are the owner fields. Every other field
+of the model is on the form, so a field added to a model appears here with no extra code. A field
+that people must not type in gets editable=False in the model.
 """
 
 from django import forms
@@ -28,8 +32,6 @@ from .models import (
 from .selectors import find_user_by_username_or_email, get_categories_for_user
 from .services import ParticipantRow, SplitType
 
-# The only format a browser's date input can show.
-HTML_DATE_FORMAT = "%Y-%m-%d"
 MAX_PARTICIPANTS = 50
 EARLIEST_BUDGET_YEAR = 2000
 LATEST_BUDGET_YEAR = 2100
@@ -40,7 +42,8 @@ class CategoryForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = Category
-        fields = ("name",)
+        # SAFETY: the owner is set from the logged-in user in __init__.
+        exclude = ("owner",)
 
     def __init__(self, *args, owner: AbstractBaseUser, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -68,19 +71,9 @@ class ExpenseForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = Expense
-        fields = (
-            "title",
-            "description",
-            "amount",
-            "date",
-            "category",
-            "payment_method",
-            "expense_type",
-        )
-        widgets = {
-            "description": forms.Textarea(attrs={"rows": 3}),
-            "date": forms.DateInput(attrs={"type": "date"}, format=HTML_DATE_FORMAT),
-        }
+        # SAFETY: the creator is set from the logged-in user by the services.
+        exclude = ("created_by",)
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
 
     def __init__(self, *args, user: AbstractBaseUser, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -154,7 +147,8 @@ class BudgetForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = Budget
-        fields = ("year", "month", "amount")
+        # SAFETY: the owner is set from the logged-in user in __init__.
+        exclude = ("user",)
 
     def __init__(self, *args, owner: AbstractBaseUser, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -190,8 +184,9 @@ class SettlementPaymentForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = SettlementPayment
-        fields = ("amount", "date", "note")
-        widgets = {"date": forms.DateInput(attrs={"type": "date"}, format=HTML_DATE_FORMAT)}
+        # SAFETY: the two people come from the direction and the person fields, and the creator is
+        # the logged-in user, so none of them can be typed in directly.
+        exclude = ("from_user", "to_user", "created_by")
 
     def __init__(self, *args, user: AbstractBaseUser, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -230,16 +225,8 @@ class ExpenseFilterForm(BootstrapFormMixin, forms.Form):
     """The search box and filters above the expense list. Every field is optional."""
 
     q = forms.CharField(required=False, label="Search")
-    date_from = forms.DateField(
-        required=False,
-        label="From",
-        widget=forms.DateInput(attrs={"type": "date"}, format=HTML_DATE_FORMAT),
-    )
-    date_to = forms.DateField(
-        required=False,
-        label="To",
-        widget=forms.DateInput(attrs={"type": "date"}, format=HTML_DATE_FORMAT),
-    )
+    date_from = forms.DateField(required=False, label="From")
+    date_to = forms.DateField(required=False, label="To")
     category = forms.ModelChoiceField(
         queryset=Category.objects.none(), required=False, empty_label="All"
     )

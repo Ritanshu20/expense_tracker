@@ -19,20 +19,12 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
 
+from expenses.display import get_display_fields, get_field_label, get_field_value
 from expenses.models import ZERO_AMOUNT, Expense
 
-EXPORT_HEADERS = [
-    "Date",
-    "Title",
-    "Description",
-    "Category",
-    "Payment method",
-    "Type",
-    "Amount",
-    "My share",
-    "Paid by me",
-    "Created by",
-]
+# The model's own fields, in its order, so a field added to Expense becomes a column by itself.
+EXPENSE_FIELDS = get_display_fields(Expense)
+EXPORT_HEADERS = [get_field_label(field) for field in EXPENSE_FIELDS] + ["My share", "Paid by me"]
 # A spreadsheet treats a cell starting with one of these as a formula. Tab and carriage return
 # are included because they are read the same way once a spreadsheet trims them.
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -61,18 +53,8 @@ def escape_spreadsheet_formula(text: str) -> str:
 
 def _expense_to_row(expense: Expense) -> list[Any]:
     """Return the cells of one expense, in the order of EXPORT_HEADERS."""
-    return [
-        expense.date,
-        expense.title,
-        expense.description,
-        expense.category.name,
-        expense.get_payment_method_display(),
-        expense.get_expense_type_display(),
-        expense.amount,
-        expense.my_share,
-        expense.my_paid,
-        expense.created_by.username,
-    ]
+    cells = [get_field_value(expense, field) for field in EXPENSE_FIELDS]
+    return [*cells, expense.my_share, expense.my_paid]
 
 
 def _expense_to_spreadsheet_row(expense: Expense) -> list[Any]:

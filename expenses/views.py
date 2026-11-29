@@ -16,6 +16,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
+from .display import get_field_texts
 from .forms import (
     BaseParticipantRowFormSet,
     BudgetForm,
@@ -144,6 +145,8 @@ def expense_detail(request: HttpRequest, pk: int) -> HttpResponse:
     participants = list(expense.participants.select_related("user"))
     context = {
         "expense": expense,
+        # The title is the page heading, so it is not repeated in the list of details.
+        "details": get_field_texts(expense, hidden=frozenset({"title"})),
         "participants": participants,
         "settlements": calculate_expense_settlements(participants),
     }
@@ -343,7 +346,8 @@ def settlement_list(request: HttpRequest) -> HttpResponse:
 def settlement_detail(request: HttpRequest, pk: int) -> HttpResponse:
     """Show one payment. Both people on it can view it."""
     payment = _get_visible_payment_or_404(request, pk)
-    return render(request, "expenses/settlement_detail.html", {"payment": payment})
+    context = {"payment": payment, "details": get_field_texts(payment)}
+    return render(request, "expenses/settlement_detail.html", context)
 
 
 @require_http_methods(["GET", "POST"])

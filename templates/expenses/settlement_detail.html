@@ -13,21 +13,12 @@
   {% endif %}
 </div>
 
+{# The rows come from the model's fields, so a field added to SettlementPayment appears here by itself. #}
 <dl class="row">
-  <dt class="col-sm-3">From</dt>
-  <dd class="col-sm-9">{{ payment.from_user.username }}</dd>
-  <dt class="col-sm-3">To</dt>
-  <dd class="col-sm-9">{{ payment.to_user.username }}</dd>
-  <dt class="col-sm-3">Amount</dt>
-  <dd class="col-sm-9">{{ payment.amount }}</dd>
-  <dt class="col-sm-3">Date</dt>
-  <dd class="col-sm-9">{{ payment.date|date:"j M Y" }}</dd>
-  <dt class="col-sm-3">Recorded by</dt>
-  <dd class="col-sm-9">{{ payment.created_by.username }}</dd>
-  {% if payment.note %}
-    <dt class="col-sm-3">Note</dt>
-    <dd class="col-sm-9">{{ payment.note }}</dd>
-  {% endif %}
+  {% for label, text in details %}
+    <dt class="col-sm-3">{{ label }}</dt>
+    <dd class="col-sm-9">{{ text|linebreaksbr }}</dd>
+  {% endfor %}
 </dl>
 
 <a href="{% url 'settlement_list' %}">Back to payments</a>

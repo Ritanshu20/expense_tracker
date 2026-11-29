@@ -13,23 +13,12 @@
   {% endif %}
 </div>
 
+{# The rows come from the model's fields, so a field added to Expense appears here by itself. #}
 <dl class="row">
-  <dt class="col-sm-3">Amount</dt>
-  <dd class="col-sm-9">{{ expense.amount }}</dd>
-  <dt class="col-sm-3">Date</dt>
-  <dd class="col-sm-9">{{ expense.date|date:"j M Y" }}</dd>
-  <dt class="col-sm-3">Category</dt>
-  <dd class="col-sm-9">{{ expense.category.name }}</dd>
-  <dt class="col-sm-3">Payment method</dt>
-  <dd class="col-sm-9">{{ expense.get_payment_method_display }}</dd>
-  <dt class="col-sm-3">Type</dt>
-  <dd class="col-sm-9">{{ expense.get_expense_type_display }}</dd>
-  <dt class="col-sm-3">Created by</dt>
-  <dd class="col-sm-9">{{ expense.created_by.username }}</dd>
-  {% if expense.description %}
-    <dt class="col-sm-3">Description</dt>
-    <dd class="col-sm-9">{{ expense.description|linebreaksbr }}</dd>
-  {% endif %}
+  {% for label, text in details %}
+    <dt class="col-sm-3">{{ label }}</dt>
+    <dd class="col-sm-9">{{ text|linebreaksbr }}</dd>
+  {% endfor %}
 </dl>
 
 <h2 class="h5">Participants</h2>

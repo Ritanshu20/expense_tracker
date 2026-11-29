@@ -4,24 +4,19 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from config.forms import BootstrapFormMixin
-from expenses.forms import HTML_DATE_FORMAT
-
-
-def _date_input() -> forms.DateInput:
-    return forms.DateInput(attrs={"type": "date"}, format=HTML_DATE_FORMAT)
 
 
 class ReportDateForm(BootstrapFormMixin, forms.Form):
     """Any day in the period. An empty value means today."""
 
-    date = forms.DateField(required=False, label="Any day in the period", widget=_date_input())
+    date = forms.DateField(required=False, label="Any day in the period")
 
 
 class CustomReportForm(BootstrapFormMixin, forms.Form):
     """A start and an end date. Both are included in the report."""
 
-    date_from = forms.DateField(label="From", widget=_date_input())
-    date_to = forms.DateField(label="To", widget=_date_input())
+    date_from = forms.DateField(label="From")
+    date_to = forms.DateField(label="To")
 
     def clean(self) -> dict:
         cleaned_data = super().clean()
